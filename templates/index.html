@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>AI Employee Stress Detection System</title>
+
+<style>
+
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+
+body{
+    font-family:Segoe UI;
+    background:linear-gradient(135deg,#0f172a,#1e293b);
+    color:white;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    min-height:100vh;
+}
+
+.container{
+    width:1000px;
+    display:flex;
+    gap:30px;
+}
+
+.card{
+    flex:1;
+    background:rgba(255,255,255,.08);
+    backdrop-filter:blur(15px);
+    padding:40px;
+    border-radius:25px;
+    box-shadow:0 15px 40px rgba(0,0,0,.4);
+}
+
+.right{
+    width:300px;
+}
+
+h1{
+    margin-bottom:10px;
+}
+
+.subtitle{
+    color:#94a3b8;
+    margin-bottom:30px;
+}
+
+input{
+    width:100%;
+    padding:15px;
+    border:none;
+    border-radius:15px;
+    margin-bottom:20px;
+    font-size:15px;
+}
+
+button{
+    padding:15px 20px;
+    border:none;
+    border-radius:15px;
+    cursor:pointer;
+    margin:5px;
+    transition:.3s;
+    font-weight:bold;
+}
+
+button:hover{
+    transform:scale(1.05);
+}
+
+.start{
+    background:#22c55e;
+    color:white;
+}
+
+.stop{
+    background:#ef4444;
+    color:white;
+}
+
+.upload{
+    background:#3b82f6;
+    color:white;
+}
+
+#status{
+    margin-top:20px;
+    font-size:18px;
+}
+
+.recording{
+    color:red;
+    animation:pulse 1s infinite;
+}
+
+@keyframes pulse{
+    50%{
+        opacity:.4;
+    }
+}
+
+.result-box{
+    margin-top:30px;
+    padding:25px;
+    background:#1e293b;
+    border-radius:20px;
+}
+
+#result{
+    font-size:30px;
+    font-weight:bold;
+}
+
+#confidence{
+    margin-top:10px;
+    color:#94a3b8;
+}
+
+.low{
+    color:#22c55e;
+}
+
+.moderate{
+    color:#f59e0b;
+}
+
+.high{
+    color:#ef4444;
+}
+
+.alert{
+    background:red;
+    padding:15px;
+    margin-top:20px;
+    border-radius:15px;
+    display:none;
+}
+
+.feature{
+    margin-bottom:20px;
+    padding:15px;
+    background:rgba(255,255,255,.05);
+    border-radius:15px;
+}
+
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<div class="card">
+
+<h1>🎤 AI Employee Stress Detection System</h1>
+
+<p class="subtitle">
+Speech Emotion Analysis using MFCC and SVM
+</p>
+
+<input id="emp_id" placeholder="Employee ID">
+
+<button class="start" onclick="start()">🎙 Start Recording</button>
+
+<button class="stop" onclick="stop()">⏹ Stop</button>
+
+<br><br>
+
+<input type="file" id="file">
+
+<button class="upload" onclick="upload()">
+📁 Upload Audio
+</button>
+
+<div id="status">
+Idle
+</div>
+
+<div class="result-box">
+
+<h3>Prediction Result</h3>
+
+<div id="result"></div>
+
+<div id="confidence"></div>
+
+</div>
+
+<div id="alertBox" class="alert">
+
+⚠ High Stress Detected. Immediate attention recommended.
+
+</div>
+
+</div>
+
+<div class="card right">
+
+<h2>Features</h2>
+
+<div class="feature">
+✔ Voice Recording
+</div>
+
+<div class="feature">
+✔ Audio Upload
+</div>
+
+<div class="feature">
+✔ MFCC Feature Extraction
+</div>
+
+<div class="feature">
+✔ SVM Classification
+</div>
+
+<div class="feature">
+✔ SQLite Database
+</div>
+
+<div class="feature">
+✔ Real-time Dashboard
+</div>
+
+<div class="feature">
+✔ Analytics & Alerts
+</div>
+
+</div>
+
+</div>
+
+<script>
+
+let rec,chunks=[];
+
+async function start(){
+
+    let stream=await navigator.mediaDevices.getUserMedia({audio:true});
+
+    rec=new MediaRecorder(stream);
+
+    chunks=[];
+
+    rec.ondataavailable=e=>chunks.push(e.data);
+
+    rec.onstop=send;
+
+    rec.start();
+
+    updateStatus("🔴 Recording...",true);
+
+}
+
+function stop(){
+
+    rec.stop();
+
+    updateStatus("⏳ Processing...",false);
+
+}
+
+function send(){
+
+    let blob=new Blob(chunks);
+
+    sendToServer(blob);
+
+}
+
+function upload(){
+
+    let file=document.getElementById("file").files[0];
+
+    sendToServer(file);
+
+}
+
+function sendToServer(file){
+
+    let fd=new FormData();
+
+    fd.append("audio",file);
+
+    fd.append(
+        "employee_id",
+        document.getElementById("emp_id").value
+    );
+
+    fetch("/predict",{
+        method:"POST",
+        body:fd
+    })
+
+    .then(r=>r.json())
+
+    .then(d=>{
+
+        let res=document.getElementById("result");
+
+        res.innerText=d.stress_level;
+
+        res.className=d.stress_level.toLowerCase();
+
+        document.getElementById("confidence").innerText=
+        "Confidence : "+d.confidence+" %";
+
+        if(d.stress_level==="HIGH"){
+            document.getElementById("alertBox").style.display="block";
+        }
+        else{
+            document.getElementById("alertBox").style.display="none";
+        }
+
+        updateStatus("✅ Done");
+
+    });
+
+}
+
+function updateStatus(msg,rec=false){
+
+    let s=document.getElementById("status");
+
+    s.innerText=msg;
+
+    s.className=rec?"recording":"";
+
+}
+
+</script>
+
+</body>
+</html>

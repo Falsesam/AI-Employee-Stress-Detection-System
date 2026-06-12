@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Stress Monitoring Dashboard</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+
+body{
+    font-family:'Segoe UI';
+    background:linear-gradient(135deg,#0f172a,#1e293b);
+    color:white;
+    min-height:100vh;
+    padding:30px;
+}
+
+h1{
+    text-align:center;
+    margin-bottom:30px;
+}
+
+.cards{
+    display:flex;
+    justify-content:center;
+    flex-wrap:wrap;
+    gap:20px;
+    margin-bottom:40px;
+}
+
+.card{
+    width:220px;
+    padding:25px;
+    background:rgba(255,255,255,.08);
+    backdrop-filter:blur(12px);
+    border-radius:20px;
+    box-shadow:0 10px 25px rgba(0,0,0,.3);
+    text-align:center;
+}
+
+.card h2{
+    font-size:35px;
+    margin-bottom:10px;
+}
+
+.green{
+    border-left:6px solid #22c55e;
+}
+
+.orange{
+    border-left:6px solid orange;
+}
+
+.red{
+    border-left:6px solid #ef4444;
+}
+
+.blue{
+    border-left:6px solid #3b82f6;
+}
+
+.alert{
+    background:#ef4444;
+    padding:15px;
+    text-align:center;
+    border-radius:15px;
+    margin-bottom:25px;
+    display:none;
+    font-weight:bold;
+}
+
+.chart-row{
+    display:flex;
+    flex-wrap:wrap;
+    gap:25px;
+    justify-content:center;
+}
+
+.chart-box{
+    width:550px;
+    background:rgba(255,255,255,.08);
+    padding:20px;
+    border-radius:20px;
+}
+
+canvas{
+    background:white;
+    border-radius:15px;
+    padding:10px;
+}
+
+.line-box{
+    margin-top:30px;
+    background:rgba(255,255,255,.08);
+    padding:25px;
+    border-radius:20px;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:40px;
+    background:rgba(255,255,255,.08);
+    border-radius:20px;
+    overflow:hidden;
+}
+
+th{
+    background:#334155;
+}
+
+th,td{
+    padding:15px;
+    text-align:center;
+}
+
+tr{
+    border-bottom:1px solid rgba(255,255,255,.1);
+}
+
+.low{
+    color:#22c55e;
+    font-weight:bold;
+}
+
+.moderate{
+    color:orange;
+    font-weight:bold;
+}
+
+.high{
+    color:#ef4444;
+    font-weight:bold;
+}
+
+footer{
+    text-align:center;
+    margin-top:40px;
+    color:#94a3b8;
+}
+
+</style>
+</head>
+
+<body>
+
+<h1>📊 AI Employee Stress Monitoring Dashboard</h1>
+
+<div class="cards">
+
+<div class="card blue">
+<h2 id="total">0</h2>
+<p>Total Records</p>
+</div>
+
+<div class="card green">
+<h2 id="lowCount">0</h2>
+<p>Low Stress</p>
+</div>
+
+<div class="card orange">
+<h2 id="moderateCount">0</h2>
+<p>Moderate Stress</p>
+</div>
+
+<div class="card red">
+<h2 id="highCount">0</h2>
+<p>High Stress</p>
+</div>
+
+</div>
+
+<div class="alert" id="alertBox">
+⚠ HIGH STRESS CLUSTER DETECTED
+</div>
+
+<div class="chart-row">
+
+<div class="chart-box">
+<canvas id="bar"></canvas>
+</div>
+
+<div class="chart-box">
+<canvas id="pie"></canvas>
+</div>
+
+</div>
+
+<div class="line-box">
+<canvas id="line"></canvas>
+</div>
+
+<table id="table">
+
+<tr>
+<th>Employee ID</th>
+<th>Stress Level</th>
+<th>Timestamp</th>
+</tr>
+
+</table>
+
+<footer>
+
+AI Employee Stress Detection System
+
+<br><br>
+
+MFCC + SVM + Flask + SQLite
+
+</footer>
+
+<script>
+
+let barChart,pieChart,lineChart;
+
+function mapStress(s){
+
+    if(s==="LOW")
+        return 1;
+
+    if(s==="MODERATE")
+        return 2;
+
+    return 3;
+
+}
+
+function updateDashboard(data){
+
+    let count={
+        LOW:0,
+        MODERATE:0,
+        HIGH:0
+    };
+
+    let labels=[];
+    let trend=[];
+
+    let table=document.getElementById("table");
+
+    table.innerHTML=`
+    <tr>
+    <th>Employee ID</th>
+    <th>Stress Level</th>
+    <th>Timestamp</th>
+    </tr>`;
+
+    data.forEach(r=>{
+
+        count[r[1]]++;
+
+        table.innerHTML+=`
+        <tr>
+        <td>${r[0]}</td>
+        <td class="${r[1].toLowerCase()}">
+        ${r[1]}
+        </td>
+        <td>${r[2]}</td>
+        </tr>`;
+
+        labels.push(
+            new Date(r[2]).toLocaleTimeString()
+        );
+
+        trend.push(
+            mapStress(r[1])
+        );
+
+    });
+
+    document.getElementById("total").innerText=data.length;
+    document.getElementById("lowCount").innerText=count.LOW;
+    document.getElementById("moderateCount").innerText=count.MODERATE;
+    document.getElementById("highCount").innerText=count.HIGH;
+
+    document.getElementById("alertBox").style.display =
+(data.length > 0 && count.HIGH >= 3)
+? "block"
+: "none";
+
+    if(barChart) barChart.destroy();
+    if(pieChart) pieChart.destroy();
+    if(lineChart) lineChart.destroy();
+
+    barChart=new Chart(
+        document.getElementById("bar"),
+        {
+            type:"bar",
+            data:{
+                labels:["LOW","MODERATE","HIGH"],
+                datasets:[{
+                    label:"Stress Distribution",
+                    data:[
+                        count.LOW,
+                        count.MODERATE,
+                        count.HIGH
+                    ],
+                    backgroundColor:[
+                        "#22c55e",
+                        "#f59e0b",
+                        "#ef4444"
+                    ]
+                }]
+            }
+        }
+    );
+
+    pieChart=new Chart(
+        document.getElementById("pie"),
+        {
+            type:"doughnut",
+            data:{
+                labels:["LOW","MODERATE","HIGH"],
+                datasets:[{
+                    data:[
+                        count.LOW,
+                        count.MODERATE,
+                        count.HIGH
+                    ],
+                    backgroundColor:[
+                        "#22c55e",
+                        "#f59e0b",
+                        "#ef4444"
+                    ]
+                }]
+            }
+        }
+    );
+
+    lineChart=new Chart(
+        document.getElementById("line"),
+        {
+            type:"line",
+            data:{
+                labels:labels,
+                datasets:[{
+                    label:"Stress Trend",
+                    data:trend,
+                    borderColor:"#3b82f6",
+                    tension:.4,
+                    fill:false
+                }]
+            },
+            options:{
+                scales:{
+                    y:{
+                        min:1,
+                        max:3,
+                        ticks:{
+                            callback:(v)=>
+                            v==1?"LOW":
+                            v==2?"MODERATE":
+                            "HIGH"
+                        }
+                    }
+                }
+            }
+        }
+    );
+
+}
+
+function refresh(){
+
+    fetch("/dashboard-data")
+    .then(res=>res.json())
+    .then(data=>updateDashboard(data));
+
+}
+
+refresh();
+
+setInterval(refresh,3000);
+
+</script>
+
+</body>
+</html>
